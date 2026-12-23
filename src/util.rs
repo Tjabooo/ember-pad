@@ -11,23 +11,20 @@ pub fn home() -> PathBuf {
 /// Run a command and return its stdout ("" on any failure or after `timeout`).
 pub fn sh(args: &[&str], timeout: Duration) -> String {
     let Some((cmd, rest)) = args.split_first() else { return String::new() };
-    let Ok(mut child) = Command::new(cmd).args(rest).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
-    else {
-        return String::new();
-    };
-    let start = std::time::Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return String::new();
-            }
-        }
-    }
-    child.wait_with_output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+    // Drain stdout while the process runs. Large PipeWire/Hyprland inventories
+    // can fill a pipe and deadlock a wait-before-read loop.
+    Command::new("timeout")
+        .arg("--kill-after=1s")
+        .arg(format!("{}s", timeout.as_secs_f64()))
+        .arg(cmd)
+        .args(rest)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+        .unwrap_or_default()
 }
 
 /// Exit status of a command, quietly (false if it couldn't run).

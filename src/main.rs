@@ -4,7 +4,7 @@
 //!   ember-pad [serve]   HTTP server (ember-pad.service)
 //!   ember-pad url       the URL to open on the tablet (contains the access key)
 //!
-//! Routes: GET /?k=KEY page · GET /api/state · /api/discord · /api/clips · /api/deck · /thumb?id= · /img?u=
+//! Routes: GET /?k=KEY page · GET /api/state · /api/apps · /api/people · /api/discord · /api/clips · /api/deck · /thumb?id= · /img?u=
 //! · POST /api/act {"id", "arg"}.
 //! Every route needs the key (query `k`, header `X-Pad-Key` or cookie `pad`) and a private-network peer.
 //!
@@ -13,6 +13,8 @@
 //! refresh loop barely forks. Discord is driven over Chromium's DevTools protocol on loopback
 //! (discord-wayland starts it with --remote-debugging-port); see discord.js for what it clicks.
 
+mod apps;
+mod board;
 mod cdp;
 mod more;
 mod util;
@@ -28,7 +30,11 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use util::{home, sh};
 
-const PAGE: &str = include_str!("page.html");
+static PAGE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    include_str!("page.html")
+        .replace("/* mixer styles */", include_str!("mixer.css"))
+        .replace("/* mixer functions */", include_str!("mixer.js"))
+});
 const DISCORD_JS: &str = include_str!("discord.js");
 
 struct Cfg {
@@ -279,13 +285,17 @@ fn mic_watch(s: Arc<Shared>) {
     loop {
         read_mic(&s);
         *s.vols.lock().unwrap() = more::volumes();
-        let child = Command::new("pactl").arg("subscribe").stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+        let child =
+            Command::new("pactl").env("LC_ALL", "C").arg("subscribe").stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
         if let Ok(mut c) = child {
             if let Some(out) = c.stdout.take() {
                 for line in BufReader::new(out).lines().map_while(Result::ok) {
                     if line.contains("on source") || line.contains("on server") {
                         read_mic(&s);
                         s.kick.store(true, Ordering::Relaxed);
+                    }
+                    if let Some(index) = line.split_once("'new' on sink-input #").and_then(|(_, n)| n.parse().ok()) {
+                        apps::started(index);
                     }
                     if line.contains("'change' on sink #") {
                         *s.vols.lock().unwrap() = more::volumes();
@@ -403,6 +413,7 @@ fn gather(s: &Shared, replay: bool) -> Value {
     let lf = &ost["leetify"];
     json!({
         "time": now_ms(),
+        "palette": board::palette(),
         "mic": { "muted": *s.mic.lock().unwrap() },
         "mix": read_trim("mix").parse::<i64>().unwrap_or(0),
         "mode": read_trim("mode"),
@@ -657,7 +668,6 @@ fn act(s: &Arc<Shared>, id: &str, arg: &Value) -> Value {
         "mic" => Some("ember mic toggle"),
         "mix-game" => Some("ember mix game"),
         "mix-comms" => Some("ember mix comms"),
-        "mix-reset" => Some("ember mix reset"),
         "mode" => Some("ember mode toggle"),
         "vpn" => Some("ember-vpn toggle"),
         _ => None,
@@ -667,6 +677,10 @@ fn act(s: &Arc<Shared>, id: &str, arg: &Value) -> Value {
         json!({ "ok": true })
     } else {
         match id {
+            "lilin" | "t3" => board::launch(id),
+            "app-audio" => apps::change(arg),
+            "balance" => board::balance(arg),
+            "mix-reset" => board::balance(&json!(0)),
             "clip" => {
                 run_detached("clip-save");
                 s.clip_saved.store(now_ms(), Ordering::Relaxed);
@@ -926,6 +940,9 @@ fn handle(s: Arc<Shared>, mut conn: TcpStream) {
             let v = bomb_json(&b);
             drop(b);
             respond(&mut conn, 200, "application/json", nostore, v.to_string().as_bytes());
+        }
+        ("GET", "/api/apps") => {
+            respond(&mut conn, 200, "application/json", nostore, apps::list().to_string().as_bytes());
         }
         ("GET", "/api/people") => {
             let v = discord(&s, "people", &Value::Null);

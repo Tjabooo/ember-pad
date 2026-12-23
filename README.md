@@ -2,26 +2,25 @@
 
 [![CI](https://github.com/Tjabooo/ember-pad/actions/workflows/ci.yml/badge.svg)](https://github.com/Tjabooo/ember-pad/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Tjabooo/ember-pad?include_prereleases&sort=semver)](https://github.com/Tjabooo/ember-pad/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A LAN touch deck for an old tablet next to your desk: Discord, OBS scenes, audio buses, clips and a CS2 bomb timer, served by one small Rust binary to a page that still runs on an iPad mini with iOS 9.
+A tablet mixing board for Discord calls and desktop audio. A single Rust binary serves the deck over the LAN, even to an iPad mini running iOS 9.
 
-![The CONTROL tab on a 1024x768 tablet](assets/control.png)
-
-Most people put a Stream Deck there. This puts a cracked iPad there instead: an always-on page in Safari (Add to Home Screen + Guided Access), driven by a user service on a Hyprland desktop. It is the deck for the EMBER/MAGI desktop tools, so several tiles call those tools; anything it can't reach is shown greyed out instead of breaking the page.
+![Mixer on a 1024×768 tablet with a sample Discord call](assets/control.png)
 
 ## Features
 
-- **CONTROL**: Discord deafen / camera / screenshare / leave call, VPN, stream privacy and stream mic, audio bus sliders, a call row with every person's avatar (per-person volume 0-200 %, local mute, soundboard mute).
-- **DISCORD**: hop between voice channels, people in your channel with local volume, soundboard, online status and custom status quick picks.
-- **STREAM**: stream health, hold-to-go-live / end, OBS scene buttons, Twitch clip straight into the voice chat (through [magi-overlay](https://github.com/Tjabooo/magi-overlay)).
-- **GAME**: CS2 card (score, round, bomb), Leetify stats, live performance from the MangoHud CSV log.
-- **CLIPS**: recent clips with thumbnails: keep, trash, or SEND (uploads a share copy into the voice channel's text chat).
-- **SYSTEM**: volume and mute per PipeWire bus. **DECK**: your own buttons from a `deck.toml`.
-- **Overlays**: a full-screen CS2 bomb timer (exact, from its own game state integration feed), a match-found flash, and an idle clock with the current song when you're away.
-- Live state without polling forks: a long-running `pactl subscribe` watcher, state files, and one long poll for the bomb timer.
+- **Mixer** puts screen share, camera, mute, deafen, VPN, Lilin, T3 Code and Save clip beside the faders. Adjust each person from 0 to 200% or mute them locally. Tap an avatar for more controls. When there are no other callers, the faders control Game, Voice, Media and FX.
+- **[Apps](assets/apps.png)** gives each open application a volume slider and mute button. Multiple playback streams from one app move together. For silent windows, choose a level or mute in advance. The deck applies it when PipeWire reports a new stream while the app stays open. These presets live in memory and clear on a deck restart.
+- **Voice** includes channel switching, soundboard and status controls.
+- **Game** shows CS2 scores, round and bomb status, Leetify stats and live performance from MangoHud.
+- **Clips** lets you keep, trash or send recent clips to the voice channel’s text chat.
+- **Deck** reads your custom buttons from `deck.toml`.
+- **More** includes bus controls and **Stream · OBS** for scenes, stream privacy, stream mic, health and Twitch clips via [magi-overlay](https://github.com/Tjabooo/magi-overlay).
+- The deck follows [PATTERN](https://github.com/Tjabooo/pattern) using `~/.config/pattern/current/palette.json`. Changes arrive automatically. Without a palette it uses Ember.
+- Full-screen overlays show the bomb timer, match alerts or an idle clock with the current song.
 
 ## Install
 
-Needs Rust 1.85+, PipeWire (`pactl`) and Hyprland (`hyprctl`) on the desktop.
+Needs Rust 1.85+, PipeWire (`pactl`) with JSON support, Hyprland (`hyprctl`) and GNU `timeout` on the desktop. Launching Lilin and T3 Code uses `systemd-run --user`, `gtk-launch` and the installed `lilin-desktop.desktop` and `t3code.desktop` entries.
 
 ```sh
 git clone https://github.com/Tjabooo/ember-pad && cd ember-pad
@@ -66,9 +65,14 @@ Tiles that call other tools: `ember` (mic, mix, mode), `ember-vpn`, `ember-clip`
 ## How it works
 
 - One thread-per-connection HTTP server (std only). Every route needs the key (query `k`, header `X-Pad-Key` or the `pad` cookie) and a private-network peer address.
-- `GET /api/state` returns everything the page shows; the page polls it about once a second and keeps an NTP-style clock offset from the fastest round trip, so the bomb timer counts down in the desktop's time.
+- `GET /api/state` returns the core state and palette about once a second. The page keeps an NTP-style clock offset from the fastest round trip, so the bomb timer counts down in the desktop's time.
+- `GET /api/apps` groups Hyprland windows and PipeWire playback streams by process and app identity. A `pactl subscribe` watcher handles new playback while other tabs are open.
 - Discord is driven over the Chromium DevTools protocol: `discord.js` is injected into the client and clicks the same buttons you would (by aria label), reads voice state from Discord's own stores, and uploads clips through a hidden file input.
 - The page is ES5 with no `fetch`, grid or arrow functions, because Safari 9 is the target.
+
+## Tests
+
+Run `cargo test --locked`. With Playwright and its browsers installed, run `node tests/mixer.cjs` and `ENGINE=webkit node tests/mixer.cjs` for tablet touch tests. These use simulated data and intercept all deck actions.
 
 ## License
 

@@ -131,7 +131,8 @@ function (act, arg) {
       if (id === meId) continue;
       var pp = person(id, cur.guild_id, states[id]);
       if (!pp) continue;
-      pp.volume = Math.round(call(function () { return me.getLocalVolume(id); }) || 100);
+      var volume = call(function () { return me.getLocalVolume(id); });
+      pp.volume = typeof volume === 'number' ? Math.round(volume) : 100;
       pp.localMute = !!call(function () { return me.isLocalMute(id); });
       pp.soundMuted = !!(sbs && call(function () { return sbs.isLocalSoundboardMuted(id); }));
       out.push(pp);
@@ -141,7 +142,8 @@ function (act, arg) {
 
   if (act === 'people') {
     var pc = voiceChannel();
-    return { ok: true, voice: pc ? { id: pc.id, name: pc.name, guild: pc.guild_id } : null, people: callPeople(pc, myId()) };
+    var guild = pc && pc.guild_id && call(function () { return store('GuildStore').getGuild(pc.guild_id); });
+    return { ok: true, voice: pc ? { id: pc.id, name: pc.name, guild: pc.guild_id, server: guild && guild.name } : null, people: callPeople(pc, myId()) };
   }
 
   if (act === 'panel') {
