@@ -319,6 +319,7 @@ main.hide { display: none; }
 
 <script>
 (function () {
+  if (navigator.standalone) document.body.className = 'standalone';
   var KEY = '';
   var m = /[?&]k=([0-9a-f]+)/.exec(location.search);
   try { if (m) localStorage.setItem('padkey', m[1]); KEY = (m && m[1]) || localStorage.getItem('padkey') || ''; } catch (e) { KEY = m ? m[1] : ''; }

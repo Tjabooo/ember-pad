@@ -13,6 +13,9 @@ body { padding: 0 24px 26px 116px; -webkit-text-size-adjust: 100%; }
 .symbol { width: 100%; height: 100%; pointer-events: none; }
 .tab i { margin: 0 auto 8px; width: 28px; height: 28px; }
 header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px solid var(--line); -webkit-flex: none; flex: none; }
+/* The translucent status bar overlays the first 20px when launched from Home. */
+.standalone header { padding-top: 20px; }
+.standalone .logo { margin: 33px auto 23px; }
 .brand { font-size: 21px; letter-spacing: 2px; }
 .brand.down { color: var(--alert); background: transparent !important; }
 #palette span { display: inline-block; vertical-align: middle; max-width: 105px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -25,11 +28,15 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 #clock { font-size: 24px; margin-left: 36px; }
 .keys { width: 38%; margin-right: 2.5%; }
 .cap, .pad small, #vpn-state, #server, .strip .pv { font-family: JBM, Menlo, monospace; font-weight: 700; }
-.cap { font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--subtext); height: 6%; }
+/* iOS 9 resolves percentage heights against an indefinite stretched column
+   as zero. Reserve the chrome in pixels, then split the rest between controls. */
+.cap, #vpn, .strip-head, .balance, .strip .who, .strip .pv, .cut, .app-head,
+#system > .scroll > * { -webkit-flex: none; flex: none; }
+.cap { font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--subtext); height: 39px; }
 #signal { float: right; color: var(--ok); }
 #signal i { display: inline-block; width: 3px; height: 5px; background: currentColor; margin-left: 2px; border-radius: 1px; }
 #signal i+i { height: 8px; } #signal i+i+i { height: 11px; } #signal i+i+i+i { height: 14px; }
-.pair { -webkit-flex: 1.68; flex: 1.68; min-height: 0; margin-bottom: 12px; }
+.pair { -webkit-flex: 1.68 1 0px; flex: 1.68 1 0px; min-height: 0; margin-bottom: 12px; }
 .pad, .key, #vpn, .console, .cut { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; }
 .pad+.pad, .key+.key { margin-left: 11px; }
 .pad { position: relative; padding: 16px; font-size: 20px; }
@@ -42,20 +49,20 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 .pad.active:after { background: currentColor; }
 .pad.unavailable, .key.unavailable { opacity: .57; }
 #vpn, .key, .balance, .strip-head { -webkit-align-items: center; align-items: center; }
-#vpn { height: 12.5%; padding: 0 20px; font-size: 19px; }
+#vpn { height: 80px; padding: 0 20px; font-size: 19px; }
 #vpn i { width: 32px; height: 32px; margin-right: 14px; }
 #city { display: block; color: var(--subtext); font-size: 15px; margin-top: 3px; }
 #vpn-state { background: var(--raised); border: 1px solid var(--line); font-size: 14px; letter-spacing: 1px; padding: 5px 12px; border-radius: 5px; }
 #vpn.connected i, #vpn.connected span, #save.saved { color: var(--ok); }
 #vpn.blocked i, #vpn.blocked span, #signal.offline { color: var(--alert); }
-.quick-title { margin-top: 6.5%; display: block; }
-.shortcuts { -webkit-flex: 1; flex: 1; min-height: 0; }
+.quick-title { margin-top: 22px; display: block; }
+.shortcuts, #strips, .fader { -webkit-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
 .shortcuts+.shortcuts { margin-top: 12px; }
 .key { display: -webkit-flex; display: flex; padding-left: 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
 .key, .cut { background: var(--raised); }
 .key i { color: var(--accent2); width: 27px; height: 27px; margin-right: 12px; }
 .console { overflow: hidden; border-radius: 14px; }
-.strip-head { height: 11%; padding: 0 22px; border-bottom: 1px solid var(--line); }
+.strip-head { height: 72px; padding: 0 22px; border-bottom: 1px solid var(--line); }
 .strip-head i { width: 28px; height: 28px; color: var(--accent2); margin-right: 12px; }
 #channel { font-size: 22px; }
 #server { margin-left: 12px; max-width: 42%; color: var(--subtext); font-size: 14px; letter-spacing: 1.25px; text-transform: uppercase; }
@@ -73,7 +80,7 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 .bus-icon { padding: 11px; }
 .who-name { font-size: 19px; font-weight: 600; color: var(--fg); }
 .strip .pv { font-size: 21px; margin-top: 11px; }
-.fader { position: relative; margin: 31px auto 21px; width: 100%; max-width: 128px; touch-action: none; }
+.fader { position: relative; margin: 31px auto 30px; width: 100%; max-width: 128px; touch-action: none; }
 .rail { width: 12px; position: absolute; top: -4px; bottom: -4px; left: 50%; margin-left: -6px; border-radius: 8px; background: var(--bg); }
 .level { position: absolute; left: 3px; right: 3px; bottom: 3px; background: currentColor; border-radius: 4px; }
 .ticks { width: 62px; position: absolute; left: 50%; margin-left: -31px; height: 100%; overflow: visible; color: var(--dim); }
@@ -81,14 +88,20 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 .handle:after { content: ""; display: block; margin: 16px 5px; height: 3px; border-radius: 2px; background: var(--bg); box-shadow: 0 -8px 0 -1px var(--faint), 0 8px 0 -1px var(--faint); }
 .cut { width: 84px; height: 46px; padding: 11px; margin: 0 auto 21px; color: var(--fg); border-radius: 8px; }
 .cut.muted { color: var(--alert); border-color: currentColor; }
-.balance { height: 14%; border-top: 1px solid var(--line); padding: 0 22px; font-weight: 600; }
+.balance { height: 90px; border-top: 1px solid var(--line); padding: 0 22px; font-weight: 600; }
 .balance i { width: 27px; height: 27px; margin-right: 12px; color: var(--subtext); }
 .balance i:last-child { margin: 0 0 0 12px; }
 #balance { margin: 0 23px; touch-action: none; }
 #balance .tr { height: 8px; top: 26px; border: none; background: var(--faint); }
 #balance .fl { background: var(--soft); }
 #balance .kn { top: 17px; width: 26px; height: 26px; margin-left: -13px; border-color: var(--panel); }
-@media (max-height: 700px) {
+@media (max-height: 720px) {
+  header { height: 62px; margin-bottom: 14px; }
+  body { padding-bottom: 16px; }
+  .cap { height: 31px; }
+  #vpn { height: 66px; }
+  .strip-head { height: 60px; }
+  .balance { height: 72px; }
   .tab { margin-bottom: 6px; height: 71px; }
   .pad { padding: 12px 15px; }
   .strip .who { padding-top: 12px; }

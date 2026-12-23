@@ -38,10 +38,61 @@ async function run() {
       if (process.env.SHOTS) await page.screenshot({path:resolve(process.env.SHOTS,engine+'-'+name+'.png')});
     };
     const wait = selector => page.waitForSelector(selector);
+    // WebKit on iOS 9 can resolve percentage heights in stretched columns
+    // to zero. Exercise that failure mode as well as today's layout engine.
+    async function checkBoard(legacy = false) {
+      const collisions = await page.evaluate(legacy => {
+        const get = selector => document.querySelector(selector);
+        const box = el => el.getBoundingClientRect();
+        const errors = [];
+        const temporary = [];
+        if (legacy) {
+          for (const rule of get('#styles').sheet.cssRules) {
+            if (!rule.style?.height?.endsWith('%')) continue;
+            for (const el of get('#control').querySelectorAll(rule.selectorText)) {
+              if (!el.parentElement.matches('.col')) continue;
+              temporary.push([el,el.style.height]);
+              el.style.height='0px';
+            }
+          }
+        }
+        const rows = (parent, children) => {
+          let previous = box(parent).top;
+          for (const el of children) {
+            const r = box(el);
+            const min = el.matches('.cap,.pv') ? 20 : 44;
+            if (r.height < min || r.top < previous-1 || r.bottom > box(parent).bottom+1)
+              errors.push([el.id || el.className, Math.round(r.top), Math.round(r.height)]);
+            previous = r.bottom;
+          }
+        };
+        for (const parent of document.querySelectorAll('.keys,.console,.strip'))
+          rows(parent, parent.children);
+        for (const el of document.querySelectorAll('.pad,.key,#vpn,.strip-head,.balance,.cut,.app-head')) {
+          if (!box(el).width) continue;
+          for (const c of el.children) {
+            const r = box(c);
+            if (r.width && (r.top < box(el).top-1 || r.bottom > box(el).bottom+1))
+              errors.push([el.id || el.className,'clipped',c.id || c.tagName]);
+          }
+        }
+        for (const el of document.querySelectorAll('.strip')) {
+          const handle = box(el.querySelector('.handle'));
+          if (handle.top < box(el.querySelector('.pv')).bottom || handle.bottom+4 > box(el.querySelector('.cut')).top)
+            errors.push('handle overlaps controls');
+        }
+        for (const [el,height] of temporary) el.style.height=height;
+        return errors;
+      }, legacy);
+      assert.deepEqual(collisions, [], 'Overlapping or collapsed rows '+JSON.stringify(collisions));
+    }
+    await page.addInitScript(() => Object.defineProperty(navigator,'standalone',{value:true}));
     await page.goto('http://deck.invalid/');
     await wait('.fader');
     assert.equal(await page.locator('.pv').nth(2).innerText(),'0%');
     await page.evaluate(()=>document.fonts.ready);
+    await checkBoard(true);
+    await checkBoard();
     await shot('mixer');
     for (const [selector, action] of [['#mute','dmute'],['#share','dstream'],['#cam','camera'],['#deaf','deafen'],
       ['#vpn','vpn'],['#save','clip'],['[data-act="lilin"]','lilin'],['[data-act="t3"]','t3'],['.cut','dlmute']]) {
@@ -76,9 +127,17 @@ async function run() {
     await tap('[data-act="next-page"]'); await wait('.fader[data-user="5"]');
     people.length = 0; call.voice = null; state.discord.voice = false; state.discord.streaming = false;
     await wait('.fader[data-bus="game"]');
+    await checkBoard(true);
     await shot('solo');
     await tap('[data-tab="apps"]'); await wait('.app-row');
     await shot('apps');
+    assert.deepEqual(await page.locator('.app-row').evaluateAll(rows => rows.filter(row => {
+      const r = row.getBoundingClientRect();
+      return Array.from(row.children).some(c => {
+        const b = c.getBoundingClientRect();
+        return b.top < r.top || b.bottom > r.bottom || b.right > r.right;
+      });
+    }).map(row => row.innerText)), []);
     await tap('.app-row .btn'); await page.waitForTimeout(50);
     assert.deepEqual(actions.at(-1),{id:'app-audio',arg:{app:'discord',mute:true}});
     await tap('.sl[data-app="vivaldi"]'); await page.waitForTimeout(80);
@@ -87,9 +146,20 @@ async function run() {
     await page.waitForFunction(()=>getComputedStyle(document.body).backgroundColor==='rgb(238, 238, 238)');
     for (const id of ['discord','game','clips','deck','system','stream','control']) {
       await tap('[data-tab="'+id+'"]'); await wait('main#'+id);
+      assert.deepEqual(await page.evaluate(() => {
+        const bad = [];
+        for (const el of document.querySelectorAll('header > *, .logo, main:not(.hide) > .col:not(.scroll) > *')) {
+          const r = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.top < Math.max(20,parent.top)-1 || r.bottom > parent.bottom+1 ||
+              (el.matches('.btn,.btnrow,.hold') && r.height < 44)) bad.push(el.id || el.className);
+        }
+        return bad;
+      }), [], id);
     }
-    for (const [width,height] of [[1024,680],[768,1024]]) {
+    for (const [width,height] of [[1024,748],[1024,704],[1024,680],[1024,640],[768,1024]]) {
       await page.setViewportSize({width,height});
+      await checkBoard(true);
       assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.key,.pad,.cut,.tab,.balance,.app-head')).filter(e => {
         const r=e.getBoundingClientRect();return r.width && (r.left<0 || r.right>innerWidth+1 || r.bottom>innerHeight+1 || r.height<44 || e.scrollWidth>e.clientWidth+1);
       }).map(e=>e.className)),[]);
