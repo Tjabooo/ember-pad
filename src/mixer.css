@@ -30,7 +30,7 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 .cap, .pad small, #vpn-state, #server, .strip .pv { font-family: JBM, Menlo, monospace; font-weight: 700; }
 /* iOS 9 resolves percentage heights against an indefinite stretched column
    as zero. Reserve the chrome in pixels, then split the rest between controls. */
-.cap, #vpn, .strip-head, .balance, .strip .who, .strip .pv, .cut, .app-head,
+.cap, #vpn, .strip-head, .balance, .strip .who, .strip .pv, .cut,
 #system > .scroll > * { -webkit-flex: none; flex: none; }
 .cap { font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--subtext); height: 39px; }
 #signal { float: right; color: var(--ok); }
@@ -56,7 +56,7 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 #vpn.connected i, #vpn.connected span, #save.saved { color: var(--ok); }
 #vpn.blocked i, #vpn.blocked span, #signal.offline { color: var(--alert); }
 .quick-title { margin-top: 22px; display: block; }
-.shortcuts, #strips, .fader { -webkit-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+.shortcuts, #strips, #app-list, .fader { -webkit-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
 .shortcuts+.shortcuts { margin-top: 12px; }
 .key { display: -webkit-flex; display: flex; padding-left: 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
 .key, .cut { background: var(--raised); }
@@ -64,11 +64,11 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
 .console { overflow: hidden; border-radius: 14px; }
 .strip-head { height: 72px; padding: 0 22px; border-bottom: 1px solid var(--line); }
 .strip-head i { width: 28px; height: 28px; color: var(--accent2); margin-right: 12px; }
-#channel { font-size: 22px; }
+.strip-head b.grow { font-size: 22px; }
 #server { margin-left: 12px; max-width: 42%; color: var(--subtext); font-size: 14px; letter-spacing: 1.25px; text-transform: uppercase; }
-#pages { display: none; }
-#pages span { font-size: 28px; line-height: 44px; width: 46px; text-align: center; display: inline-block; background: var(--raised); border-radius: 8px; }
-#page-num { display: inline-block; width: 50px; text-align: center; font-size: 15px; vertical-align: 3px; }
+.pager { display: none; }
+.pager span { font-size: 28px; line-height: 44px; width: 46px; text-align: center; display: inline-block; background: var(--raised); border-radius: 8px; }
+.page-num { display: inline-block; width: 50px; text-align: center; font-size: 15px; vertical-align: 3px; }
 .strip { text-align: center; position: relative; padding: 0 4px; color: var(--soft); }
 .strip+.strip { border-left: 1px solid var(--line); }
 .strip:nth-child(2) { color: var(--info); }
@@ -120,19 +120,19 @@ header { height: 70px; padding-top: 5px; margin-bottom: 19px; border-bottom: 1px
   #perfmini { display: none; }
 }
 #apps { font-family: -apple-system, BlinkMacSystemFont, "Adwaita Sans", Arial, sans-serif; }
-.app-head { -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; margin: 0 0 19px; font-size: 24px; }
-#app-summary { color: var(--subtext); font: 14px JBM, Menlo, monospace; }
-.app-row { border-radius: 12px; height: 94px; padding: 0 20px; }
-.app-name { width: 25%; margin: 0 16px; }
-.app-name b, .app-name small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; }
-.app-name small { margin-top: 5px; font-size: 15px; color: var(--subtext); }
-.app-mark { width: 46px; height: 46px; padding: 9px; background: var(--raised); border-radius: 13px; font-weight: 700; text-align: center; line-height: 28px; color: var(--accent2); }
-.app-row .sl { touch-action: none; }
-.app-row .pv { width: 76px; font: bold 17px JBM, Menlo, monospace; }
-.app-row .btn { width: 98px; font-size: 16px; background: var(--raised); color: var(--fg); }
-.app-row.muted .btn { color: var(--alert); }
-.app-row .sl .fl { background: var(--accent2); }
-.app-row .sl .kn { border-color: var(--panel); width: 28px; height: 28px; margin-left: -14px; top: 16px; }
-.app-row.muted .sl .fl { background: var(--faint); }
+#app-summary { color: var(--subtext); font: bold 14px JBM, Menlo, monospace; letter-spacing: 1px; text-transform: uppercase; }
+#app-pages { margin-left: 20px; }
+#app-list .empty { margin: auto; font-size: 17px; color: var(--subtext); }
+#app-list .strip:nth-child(5) { color: var(--accent); }
+#app-list .strip:nth-child(6) { color: var(--info); }
+#app-list .bus-icon { font-size: 18px; font-weight: 700; line-height: 30px; }
+#app-list .playing { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ok); }
+.app-state { margin: 5px 0 0; font-size: 14px; color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app-list .muted .app-state { color: var(--alert); }
+#app-list .muted .fader { opacity: .55; }
+@media (max-width: 950px) {
+  #app-summary, .app-state { font-size: 12px; }
+  #app-pages { margin-left: 12px; }
+}
 .accent-text, .clip .accent-text b { color: var(--accent); }
 .sub-text { color: var(--subtext); }

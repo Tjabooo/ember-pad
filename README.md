@@ -9,7 +9,7 @@ A tablet mixing board for Discord calls and desktop audio. A single Rust binary 
 ## Features
 
 - **Mixer** puts screen share, camera, mute, deafen, VPN, Lilin, T3 Code and Save clip beside the faders. Adjust each person from 0 to 200% or mute them locally. Tap an avatar for more controls. When there are no other callers, the faders control Game, Voice, Media and FX.
-- **[Apps](assets/apps.png)** gives each open application a volume slider and mute button. Multiple playback streams from one app move together. For silent windows, choose a level or mute in advance. The deck applies it when PipeWire reports a new stream while the app stays open. These presets live in memory and clear on a deck restart.
+- **[Apps](assets/apps.png)** uses the same vertical faders and mute buttons as Mixer, with up to six apps per page. Multiple playback streams from one app move together. For silent windows, choose a level or mute in advance. The deck applies it when PipeWire reports a new stream while the app stays open. These presets live in memory and clear on a deck restart.
 - **Voice** includes channel switching, soundboard and status controls.
 - **Game** shows CS2 scores, round and bomb status, Leetify stats and live performance from MangoHud.
 - **Clips** lets you keep, trash or send recent clips to the voice channel’s text chat.

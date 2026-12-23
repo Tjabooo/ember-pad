@@ -220,7 +220,7 @@ main.hide { display: none; }
   <div class="col grow console">
     <div class="flex strip-head">
       <i data-icon="discord"></i><b id="channel" class="grow">Audio</b><span id="server"></span>
-      <div id="pages"><span data-act="prev-page">‹</span><b id="page-num"></b><span data-act="next-page">›</span></div>
+      <div id="pages" class="pager"><span data-act="prev-page">‹</span><b id="page-num" class="page-num"></b><span data-act="next-page">›</span></div>
     </div>
     <div class="flex grow" id="strips"></div>
     <div class="flex balance">
@@ -232,9 +232,12 @@ main.hide { display: none; }
 </main>
 
 <main id="apps" class="hide">
-  <div class="col grow">
-    <div class="app-head flex"><b>App volume</b><span id="app-summary"></span></div>
-    <div id="app-list" class="grow scroll" data-scroll="1"></div>
+  <div class="col grow console">
+    <div class="flex strip-head">
+      <i data-icon="apps"></i><b class="grow">App volume</b><span id="app-summary"></span>
+      <div id="app-pages" class="pager"><span data-act="prev-apps">‹</span><b id="app-page-num" class="page-num"></b><span data-act="next-apps">›</span></div>
+    </div>
+    <div id="app-list" class="flex grow"><div class="empty">Loading apps…</div></div>
   </div>
 </main>
 
@@ -448,6 +451,11 @@ main.hide { display: none; }
     if (el.getAttribute('data-deck')) return act('deck', parseInt(el.getAttribute('data-deck'), 10));
     var id = el.getAttribute('data-act');
     if (!id) return toast('Hold to confirm.');
+    if (id === 'prev-apps' || id === 'next-apps') {
+      var pages = Math.ceil(apps.length / appsPerPage) || 1;
+      appPage = (appPage + pages + (id === 'next-apps' ? 1 : -1)) % pages;
+      return renderApps();
+    }
     if (id === 'next-page' || id === 'prev-page') {
       var count = Math.ceil(((P && P.people) || []).length / 4) || 1;
       pageIndex = (pageIndex + count + (id === 'next-page' ? 1 : -1)) % count;

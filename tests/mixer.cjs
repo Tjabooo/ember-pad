@@ -46,10 +46,11 @@ async function run() {
         const box = el => el.getBoundingClientRect();
         const errors = [];
         const temporary = [];
+        const board = get('main:not(.hide)');
         if (legacy) {
           for (const rule of get('#styles').sheet.cssRules) {
             if (!rule.style?.height?.endsWith('%')) continue;
-            for (const el of get('#control').querySelectorAll(rule.selectorText)) {
+            for (const el of board.querySelectorAll(rule.selectorText)) {
               if (!el.parentElement.matches('.col')) continue;
               temporary.push([el,el.style.height]);
               el.style.height='0px';
@@ -66,9 +67,9 @@ async function run() {
             previous = r.bottom;
           }
         };
-        for (const parent of document.querySelectorAll('.keys,.console,.strip'))
+        for (const parent of board.querySelectorAll('.keys,.console,.strip'))
           rows(parent, parent.children);
-        for (const el of document.querySelectorAll('.pad,.key,#vpn,.strip-head,.balance,.cut,.app-head')) {
+        for (const el of document.querySelectorAll('.pad,.key,#vpn,.strip-head,.balance,.cut')) {
           if (!box(el).width) continue;
           for (const c of el.children) {
             const r = box(c);
@@ -76,7 +77,7 @@ async function run() {
               errors.push([el.id || el.className,'clipped',c.id || c.tagName]);
           }
         }
-        for (const el of document.querySelectorAll('.strip')) {
+        for (const el of board.querySelectorAll('.strip')) {
           const handle = box(el.querySelector('.handle'));
           if (handle.top < box(el.querySelector('.pv')).bottom || handle.bottom+4 > box(el.querySelector('.cut')).top)
             errors.push('handle overlaps controls');
@@ -105,7 +106,7 @@ async function run() {
     assert.equal(actions.at(-1).id,'dvol'); assert.equal(actions.at(-1).arg.id,'1');
     assert.ok(Math.abs(actions.at(-1).arg.vol-100)<=1);
     // Drag through a state refresh and release at the top. No live desktop requests.
-    await page.locator('.fader').first().evaluate(async el => {
+    const dragToTop = (selector, delay) => page.locator(selector).first().evaluate(async (el,delay) => {
       const r=el.getBoundingClientRect();
       function finger(type, y) {
         const e = new Event(type, {bubbles:true, cancelable:true});
@@ -113,11 +114,12 @@ async function run() {
         el.dispatchEvent(e);
       }
       finger('touchstart',r.bottom);
-      await new Promise(resolve=>setTimeout(resolve,1100));
+      await new Promise(resolve=>setTimeout(resolve,delay));
       if (!el.isConnected) throw new Error('Refresh replaced held fader');
       finger('touchmove',r.top+20);
       finger('touchend',r.top);
-    });
+    }, delay);
+    await dragToTop('.fader',1100);
     await page.waitForTimeout(100);
     assert.deepEqual(actions.at(-1),{id:'dvol',arg:{id:'1',vol:200}});
     await tap('.who'); await wait('#pmenu.show'); await tap('[data-act="pm-close"]');
@@ -129,19 +131,36 @@ async function run() {
     await wait('.fader[data-bus="game"]');
     await checkBoard(true);
     await shot('solo');
-    await tap('[data-tab="apps"]'); await wait('.app-row');
+    await tap('[data-tab="apps"]'); await wait('.fader[data-app="discord"]');
+    await checkBoard(true);
     await shot('apps');
-    assert.deepEqual(await page.locator('.app-row').evaluateAll(rows => rows.filter(row => {
-      const r = row.getBoundingClientRect();
-      return Array.from(row.children).some(c => {
-        const b = c.getBoundingClientRect();
-        return b.top < r.top || b.bottom > r.bottom || b.right > r.right;
-      });
-    }).map(row => row.innerText)), []);
-    await tap('.app-row .btn'); await page.waitForTimeout(50);
+    assert.equal(await page.locator('#app-list .strip').count(),6);
+    assert.equal(await page.locator('#app-list .pv').nth(2).innerText(),'—');
+    assert.equal(await page.locator('#app-page-num').innerText(),'1/2');
+    await tap('#app-list .cut'); await page.waitForTimeout(50);
     assert.deepEqual(actions.at(-1),{id:'app-audio',arg:{app:'discord',mute:true}});
-    await tap('.sl[data-app="vivaldi"]'); await page.waitForTimeout(80);
+    await tap('#app-list .cut.muted'); await page.waitForTimeout(50);
+    assert.deepEqual(actions.at(-1),{id:'app-audio',arg:{app:'spotify',mute:false}});
+    await tap('.fader[data-app="vivaldi"]'); await page.waitForTimeout(80);
     assert.deepEqual(actions.at(-1),{id:'app-audio',arg:{app:'vivaldi',pct:50}});
+    await dragToTop('.fader[data-app="t3code"]',1600);
+    await page.waitForTimeout(80);
+    assert.deepEqual(actions.at(-1),{id:'app-audio',arg:{app:'t3code',pct:100}});
+    for (const [width,height] of [[1024,640],[768,1024],[1024,768]]) {
+      await page.setViewportSize({width,height});
+      await checkBoard(true);
+      assert.deepEqual(await page.locator('#app-list .strip').evaluateAll(strips => strips.filter(el =>
+        el.scrollWidth > el.clientWidth+1 || el.getBoundingClientRect().right > innerWidth
+      ).map(el => el.innerText)),[]);
+    }
+    await tap('[data-act="next-apps"]'); await wait('.fader[data-app="game"]');
+    await tap('[data-act="prev-apps"]'); await wait('.fader[data-app="discord"]');
+    await tap('[data-act="next-apps"]');
+    apps.pop();
+    await wait('.fader[data-app="discord"]');
+    assert.equal(await page.locator('#app-pages').isVisible(),false);
+    apps.length = 0;
+    await wait('#app-list .empty');
     state.palette={name:'Light',colors:{bg:'#eeeeee'}};
     await page.waitForFunction(()=>getComputedStyle(document.body).backgroundColor==='rgb(238, 238, 238)');
     for (const id of ['discord','game','clips','deck','system','stream','control']) {
@@ -160,7 +179,7 @@ async function run() {
     for (const [width,height] of [[1024,748],[1024,704],[1024,680],[1024,640],[768,1024]]) {
       await page.setViewportSize({width,height});
       await checkBoard(true);
-      assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.key,.pad,.cut,.tab,.balance,.app-head')).filter(e => {
+      assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.key,.pad,.cut,.tab,.balance')).filter(e => {
         const r=e.getBoundingClientRect();return r.width && (r.left<0 || r.right>innerWidth+1 || r.bottom>innerHeight+1 || r.height<44 || e.scrollWidth>e.clientWidth+1);
       }).map(e=>e.className)),[]);
     }

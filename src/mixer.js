@@ -1,5 +1,8 @@
   // Original stroke icons use currentColor to follow PATTERN, including on iOS 9.
   var strokes = {
+    terminal: 'M4 5l7 7-7 7 M13 19h8',
+    spotify: 'M3 7q10-3.5 18 1 M4 12q9-3 16 1 M5 17q8-2.5 14 1',
+    browser: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18',
     apps: 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1z M3 9h18 M8 13v4m4-5v6m4-5v4',
     mix: 'M5 3v6m0 5v7 M12 3v10m0 5v3 M19 3v3m0 5v10 M2.5 11.5h5m2 4h5m2-7h5',
     game: 'M8 6h8c3 0 4 2 5 6l1 5q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-5q1-6 5-6 M6 11h4m-2-2v4 M15 12h.2m2-2h.2',
@@ -85,21 +88,59 @@
   }
   function paintStrip(strip, value) {
     var slider = strip.querySelector('.fader'), max = slider.getAttribute('data-user') ? 200 : 100;
-    var pct = Math.max(0, Math.min(100, value * 100 / max));
+    // Silent windows have no measured volume yet. Show the default position
+    // with an unset readout until the user chooses a level or playback starts.
+    var pct = value === null && slider.hasAttribute('data-app') ? 100 : Math.max(0, Math.min(100, value * 100 / max));
     strip.querySelector('.level').style.height = pct + '%';
     strip.querySelector('.handle').style.top = (100 - pct) + '%';
     strip.querySelector('.pv').textContent = value === null ? '—' : value + '%';
   }
-  function stripHTML(item) {
-    var bus = item.bus, id = esc(item.id);
-    var top = bus ? '<div class="bus-icon">' + icon(item.icon) + '</div>' : avatar(item);
-    var muteArg = bus ? { bus: item.id, mute: true } : item.id;
-    return '<div class="strip col grow"><div class="who"' + (bus ? '' : ' data-person="' + id + '"') + '>' + top +
-      '<div class="who-name">' + esc(item.name) + '</div></div><div class="pv"></div>' +
-      '<div class="grow fader" data-sl="vertical" data-' + (bus ? 'bus' : 'user') + '="' + id + '">' +
+  function appMark(app) {
+    var icons = { t3code: 't3', lilin: 'lilin', discord: 'discord', spotify: 'spotify',
+      vivaldi: 'browser', firefox: 'browser', chromium: 'browser', terminal: 'terminal',
+      alacritty: 'terminal', kitty: 'terminal', foot: 'terminal', cs2: 'game' };
+    return Object.prototype.hasOwnProperty.call(icons, app.id) ? icon(icons[app.id]) : esc(initials(app.name));
+  }
+  function stripHTML(item, kind) {
+    var id = esc(item.id), person = kind === 'user';
+    var top = person ? avatar(item) : '<div class="bus-icon">' + (kind === 'app' ? appMark(item) : icon(item.icon)) + '</div>';
+    var action = person ? 'dlmute' : kind === 'app' ? 'app-audio' : 'vol';
+    return '<div class="strip col grow"><div class="who"' + (person ? ' data-person="' + id + '"' : '') + '>' + top +
+      '<div class="who-name">' + esc(item.name) + '</div>' + (kind === 'app' ? '<div class="app-state"></div>' : '') +
+      '</div><div class="pv"></div><div class="grow fader" data-sl="vertical" data-' + kind + '="' + id + '">' +
       '<svg class="ticks" viewBox="0 0 62 100" preserveAspectRatio="none"><path fill="none" stroke="currentColor" stroke-width=".65" d="' + tickPath + '"/></svg>' +
       '<div class="rail"><div class="level"></div></div><div class="handle"></div></div>' +
-      '<div class="cut" data-act="' + (bus ? 'vol' : 'dlmute') + '" data-arg="' + esc(JSON.stringify(muteArg)) + '"></div></div>';
+      '<div class="cut" data-act="' + action + '"></div></div>';
+  }
+  function renderStrips(cols, visible, kind) {
+    // Update levels and mute state without replacing a fader or reloading avatars.
+    var key = JSON.stringify([kind, visible.map(function (p) { return [p.id, p.name, p.avatar]; })]);
+    if (sig[cols.id] !== key) {
+      cols.innerHTML = visible.map(function (p) { return stripHTML(p, kind); }).join('');
+      sig[cols.id] = key;
+    }
+    var isApp = kind === 'app', levels = isApp ? appVol : kind === 'bus' ? busVol : pmVol;
+    for (var i = 0; i < visible.length; i++) {
+      var u = visible[i], strip = cols.children[i], av = strip.querySelector('.av'), cut = strip.querySelector('.cut');
+      var pending = levels[u.id], muted = isApp ? u.muted : u.localMute;
+      var value = isApp ? u.pct : u.volume;
+      paintStrip(strip, pending && Date.now() - pending.at < 1800 ? pending.vol : value);
+      if (av) av.className = 'av' + (u.speaking ? ' speak' : '');
+      if (isApp) {
+        strip.className = 'strip col grow' + (muted ? ' muted' : '');
+        strip.querySelector('.bus-icon').className = 'bus-icon' + (u.playing && !muted ? ' playing' : '');
+        var status = u.pending ? 'Preset' : u.playing ? 'Playing' : u.count ? 'Paused' : 'No audio yet';
+        if (muted) status = u.pending ? 'Mute queued' : 'Muted';
+        if (u.count > 1) status += ' · ' + u.count + ' streams';
+        strip.querySelector('.app-state').textContent = u.mixed ? 'Partly muted' : status;
+      }
+      var arg = isApp ? {app:u.id, mute:!muted} : kind === 'bus' ? {bus:u.id, mute:true} : u.id;
+      cut.setAttribute('data-arg', JSON.stringify(arg));
+      cut.className = 'cut' + (muted ? ' muted' : '');
+      cut.setAttribute('aria-label', (muted ? 'Unmute ' : 'Mute ') + u.name);
+      var sound = muted ? 'silent' : 'sound';
+      if (cut._icon !== sound) { cut._icon = sound; cut.innerHTML = icon(sound); }
+    }
   }
   function renderCall() {
     if (!S || TAB !== 'control' || sliding || (press && press.el && within(press.el, $('strips')))) return;
@@ -109,7 +150,7 @@
     if (buses) {
       list = [['game','Game','game'], ['comms','Voice','head'], ['media','Media','music'], ['fx','FX','wave']].map(function (b) {
         var state = (S.vols || {})[b[0]] || {};
-        return { bus: true, id: b[0], name: b[1], icon: b[2], volume: state.pct == null ? null : state.pct, localMute: state.muted };
+        return { id: b[0], name: b[1], icon: b[2], volume: state.pct == null ? null : state.pct, localMute: state.muted };
       });
     }
     var pages = Math.ceil(list.length / 4);
@@ -118,20 +159,7 @@
     $('server').textContent = pages > 1 ? '' : buses ? (voice ? 'Solo in ' + (voice.name || 'call') : 'No call') : (voice && voice.server || '');
     $('pages').style.display = pages > 1 ? 'block' : 'none';
     $('page-num').textContent = (pageIndex + 1) + '/' + pages;
-    var visible = list.slice(pageIndex * 4, pageIndex * 4 + 4);
-    // Speaking indicators and level changes shouldn't rebuild the faders or reload avatars.
-    var key = JSON.stringify(visible.map(function (p) { return [p.bus, p.id, p.name, p.avatar]; }));
-    if (sig.strips !== key) { cols.innerHTML = visible.map(stripHTML).join(''); sig.strips = key; }
-    for (var i = 0; i < visible.length; i++) {
-      var u = visible[i], strip = cols.children[i], av = strip.querySelector('.av'), cut = strip.querySelector('.cut');
-      var pending = (buses ? busVol : pmVol)[u.id];
-      paintStrip(strip, pending && Date.now() - pending.at < 1800 ? pending.vol : u.volume);
-      if (av) av.className = 'av' + (u.speaking ? ' speak' : '');
-      cut.className = 'cut' + (u.localMute ? ' muted' : '');
-      cut.setAttribute('aria-label', (u.localMute ? 'Unmute ' : 'Mute ') + u.name);
-      var sound = u.localMute ? 'silent' : 'sound';
-      if (cut._icon !== sound) { cut._icon = sound; cut.innerHTML = icon(sound); }
-    }
+    renderStrips(cols, list.slice(pageIndex * 4, pageIndex * 4 + 4), buses ? 'bus' : 'user');
   }
 
   // At most one request in flight per control. Always deliver the final position last.
@@ -151,35 +179,28 @@
     });
   }
 
-  var appVol = Object.create(null), appsBusy = false;
+  var appVol = Object.create(null), appsBusy = false, apps = [], appPage = 0, appsPerPage = 6;
+  function renderApps(message) {
+    var pages = Math.ceil(apps.length / appsPerPage), playing = 0;
+    for (var i = 0; i < apps.length; i++) if (apps[i].playing) playing++;
+    appPage = Math.max(0, Math.min(appPage, pages - 1));
+    $('app-pages').style.display = pages > 1 ? 'block' : 'none';
+    $('app-page-num').textContent = (appPage + 1) + '/' + pages;
+    $('app-summary').textContent = apps.length ? playing + ' playing / ' + apps.length + (apps.length === 1 ? ' app' : ' apps') : '';
+    if (!apps.length) {
+      setHTML('app-list', 'app-list', '<div class="empty">' + esc(message || 'No open apps or playback streams.') + '</div>');
+      return;
+    }
+    var start = appPage * appsPerPage;
+    renderStrips($('app-list'), apps.slice(start, start + appsPerPage), 'app');
+  }
   function pollApps() {
     if (appsBusy || document.hidden || TAB !== 'apps' || sliding) return;
     appsBusy = true;
     xhr('GET', '/api/apps', null, function (result) {
       appsBusy = false;
       if (TAB !== 'apps' || sliding || press) return;
-      var apps = result && result.apps || [], playing = 0, html = '';
-      for (var i = 0; i < apps.length; i++) {
-        var app = apps[i], pending = appVol[app.id];
-        var pct = pending && Date.now() - pending.at < 1800 ? pending.vol : app.pct;
-        var width = Math.min(100, pct == null ? 100 : pct);
-        var status = app.playing ? 'Playing' : app.count ? 'Paused' : app.pending ? 'Set for next playback' : 'No audio yet';
-        if (app.count > 1) status += ' · ' + app.count + ' streams';
-        if (app.mixed) status += ' · partly muted';
-        if (app.playing) playing++;
-        var mark = app.id === 't3code' ? 't3' : app.id;
-        var symbol = /^(lilin|t3|discord)$/.test(mark) ? icon(mark) : esc(initials(app.name));
-        html += '<div class="slrow app-row' + (app.muted ? ' muted' : '') + '">' +
-          '<div class="app-mark">' + symbol + '</div><div class="app-name"><b>' + esc(app.name) +
-          '</b><small>' + esc(status) + '</small></div>' +
-          '<div class="sl" data-sl="app" data-app="' + esc(app.id) + '"><div class="tr"><div class="fl" style="width:' +
-          width + '%"></div></div><div class="kn" style="left:' + width + '%"></div></div>' +
-          '<div class="pv">' + (pct == null ? '—' : pct + '%') + '</div>' +
-          '<div class="btn' + (app.muted ? ' alert' : '') + '" data-act="app-audio" data-arg="' +
-          esc(JSON.stringify({app:app.id, mute:!app.muted})) + '">' + (app.muted ? 'Unmute' : 'Mute') + '</div></div>';
-      }
-      $('app-summary').textContent = apps.length ? playing + ' playing  /  ' + apps.length + ' apps' : '';
-      var empty = result ? result.err || 'No open apps or playback streams.' : 'Waiting for the desktop…';
-      setHTML('app-list', 'apps', html || '<div class="empty">' + esc(empty) + '</div>');
+      apps = result && result.apps || [];
+      renderApps(result ? result.err : 'Waiting for the desktop…');
     });
   }
