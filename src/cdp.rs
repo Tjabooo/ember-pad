@@ -7,6 +7,11 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
+/// Popped-out streams and calls are pages on discord.com too, but without the client's stores.
+fn is_main_window(url: &str) -> bool {
+    url.contains("discord.com/") && !url.contains("overlay") && !url.contains("discord.com/popout")
+}
+
 pub struct Conn {
     s: TcpStream,
     id: u64,
@@ -24,7 +29,7 @@ impl Conn {
             .into_iter()
             .flatten()
             .filter(|t| t["type"] == "page")
-            .find(|t| t["url"].as_str().is_some_and(|u| u.contains("discord.com/") && !u.contains("overlay")))
+            .find(|t| t["url"].as_str().is_some_and(is_main_window))
             .and_then(|t| t["webSocketDebuggerUrl"].as_str())
             .ok_or("Discord's main window isn't up yet")?
             .to_owned();
@@ -151,5 +156,18 @@ impl Conn {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_main_window;
+
+    #[test]
+    fn popouts_are_not_the_main_window() {
+        assert!(is_main_window("https://discord.com/channels/1/2"));
+        assert!(is_main_window("https://canary.discord.com/app"));
+        assert!(!is_main_window("https://discord.com/popout"));
+        assert!(!is_main_window("https://discord.com/overlay"));
     }
 }
