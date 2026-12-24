@@ -5,8 +5,9 @@
 //   state                       mic/deafen/camera/stream flags (polled every second)
 //   panel                       voice channels per server, people in your call, soundboard, status, viewers
 //   deafen mute leave camera stream          voice panel buttons
-//   people                      just the people in your call (CONTROL tab)
+//   people                      the people in your call + the screen shares you're watching (CONTROL tab)
 //   join <channelId>  vol {id, vol}  lmute <userId>  sbmute <userId>  sound {id, guild}
+//   svol {id, vol}  slmute <userId>         a watched screen share's own volume, by who shares it
 //   status <online|idle|dnd|invisible>  custom {text, mins} | null  post <text>
 //   upload-prep  upload-start {name}         clip upload into the voice channel's chat
 function (act, arg) {
@@ -120,6 +121,18 @@ function (act, arg) {
     return vc ? call(function () { return chans.getChannel(vc); }) : null;
   }
 
+  // Discord stores volumes as amplitude and shows them on a dB curve: 0-100% spans 50 dB, 100-200% adds 6.
+  function toPercent(amp) {
+    if (!(amp > 0)) return 0;
+    var db = 20 * Math.log(amp / 100) / Math.LN10;
+    return Math.max(0, Math.min(200, Math.round(db > 0 ? 100 + db / 6 * 100 : 100 + db / 50 * 100)));
+  }
+  function toAmplitude(pct) {
+    if (!(pct > 0)) return 0;
+    var db = pct > 100 ? (Math.min(200, pct) - 100) / 100 * 6 : (pct - 100) / 100 * 50;
+    return 100 * Math.pow(10, db / 20);
+  }
+
   if (act === 'state') return snap();
 
   function callPeople(cur, meId) {
@@ -140,10 +153,24 @@ function (act, arg) {
     return out;
   }
 
+  // Only streams this client is connected to, so not every share in the channel.
+  function watched(cur, meId) {
+    var out = [];
+    (cur && ss && call(function () { return ss.getAllActiveStreams(); }) || []).forEach(function (st) {
+      if (!st || st.ownerId === meId || st.state === 'ENDED') return;
+      var u = call(function () { return users.getUser(st.ownerId); });
+      var amp = call(function () { return me.getLocalVolume(st.ownerId, 'stream'); });
+      out.push({ id: st.ownerId, name: u ? uname(u, st.guildId) : 'Screen', volume: typeof amp === 'number' ? toPercent(amp) : 100,
+                 localMute: !!call(function () { return me.isLocalMute(st.ownerId, 'stream'); }) });
+    });
+    return out;
+  }
+
   if (act === 'people') {
     var pc = voiceChannel();
     var guild = pc && pc.guild_id && call(function () { return store('GuildStore').getGuild(pc.guild_id); });
-    return { ok: true, voice: pc ? { id: pc.id, name: pc.name, guild: pc.guild_id, server: guild && guild.name } : null, people: callPeople(pc, myId()) };
+    return { ok: true, voice: pc ? { id: pc.id, name: pc.name, guild: pc.guild_id, server: guild && guild.name } : null, people: callPeople(pc, myId()),
+             streams: watched(pc, myId()) };
   }
 
   if (act === 'panel') {
@@ -263,11 +290,12 @@ function (act, arg) {
     var va = props('selectVoiceChannel');
     if (!va) return { ok: false, err: 'voice actions not found' };
     va.selectVoiceChannel(String(arg));
-  } else if (act === 'vol' || act === 'lmute') {
+  } else if (act === 'vol' || act === 'lmute' || act === 'svol' || act === 'slmute') {
     var la = props('setLocalVolume');
     if (!la) return { ok: false, err: 'local volume actions not found' };
     if (act === 'vol') la.setLocalVolume(String(arg.id), Math.max(0, Math.min(200, Number(arg.vol) || 0)), 'default');
-    else la.toggleLocalMute(String(arg), 'default');
+    else if (act === 'svol') la.setLocalVolume(String(arg.id), toAmplitude(Number(arg.vol)), 'stream');
+    else la.toggleLocalMute(String(arg), act === 'slmute' ? 'stream' : 'default');
   } else if (act === 'sbmute') {
     var sa = props('toggleLocalSoundboardMute');
     if (!sa) return { ok: false, err: 'soundboard mute action not found' };

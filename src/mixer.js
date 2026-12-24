@@ -89,7 +89,7 @@
     $('balance').querySelector('.kn').style.left = pct;
   }
   function paintStrip(strip, value) {
-    var slider = strip.querySelector('.fader'), max = slider.getAttribute('data-user') ? 200 : 100;
+    var slider = strip.querySelector('.fader'), max = slider.hasAttribute('data-user') || slider.hasAttribute('data-stream') ? 200 : 100;
     // Silent windows have no measured volume yet. Show the default position
     // with an unset readout until the user chooses a level or playback starts.
     var pct = value === null && slider.hasAttribute('data-app') ? 100 : Math.max(0, Math.min(100, value * 100 / max));
@@ -106,7 +106,7 @@
   function stripHTML(item, kind) {
     var id = esc(item.id), person = kind === 'user';
     var top = person ? avatar(item) : '<div class="bus-icon">' + (kind === 'app' ? appMark(item) : icon(item.icon)) + '</div>';
-    var action = person ? 'dlmute' : kind === 'app' ? 'app-audio' : 'vol';
+    var action = person ? 'dlmute' : kind === 'stream' ? 'dslmute' : kind === 'app' ? 'app-audio' : 'vol';
     return '<div class="strip col grow"><div class="who"' + (person ? ' data-person="' + id + '"' : '') + '>' + top +
       '<div class="who-name">' + esc(item.name) + '</div>' + (kind === 'app' ? '<div class="app-state"></div>' : '') +
       '</div><div class="pv"></div><div class="grow fader" data-sl="vertical" data-' + kind + '="' + id + '">' +
@@ -116,15 +116,15 @@
   }
   function renderStrips(cols, visible, kind) {
     // Update levels and mute state without replacing a fader or reloading avatars.
-    var key = JSON.stringify([kind, visible.map(function (p) { return [p.id, p.name, p.avatar]; })]);
+    var key = JSON.stringify([kind, visible.map(function (p) { return [p.id, p.name, p.avatar, p.kind]; })]);
     if (sig[cols.id] !== key) {
-      cols.innerHTML = visible.map(function (p) { return stripHTML(p, kind); }).join('');
+      cols.innerHTML = visible.map(function (p) { return stripHTML(p, p.kind || kind); }).join('');
       sig[cols.id] = key;
     }
     var isApp = kind === 'app', levels = isApp ? appVol : kind === 'bus' ? busVol : pmVol;
     for (var i = 0; i < visible.length; i++) {
       var u = visible[i], strip = cols.children[i], av = strip.querySelector('.av'), cut = strip.querySelector('.cut');
-      var pending = levels[u.id], muted = isApp ? u.muted : u.localMute;
+      var pending = levels[u.kind === 'stream' ? 'stream:' + u.id : u.id], muted = isApp ? u.muted : u.localMute;
       var value = isApp ? u.pct : u.volume;
       paintStrip(strip, pending && Date.now() - pending.at < 1800 ? pending.vol : value);
       if (av) av.className = 'av' + (u.speaking ? ' speak' : '');
@@ -139,15 +139,22 @@
       var arg = isApp ? {app:u.id, mute:!muted} : kind === 'bus' ? {bus:u.id, mute:true} : u.id;
       cut.setAttribute('data-arg', JSON.stringify(arg));
       cut.className = 'cut' + (muted ? ' muted' : '');
-      cut.setAttribute('aria-label', (muted ? 'Unmute ' : 'Mute ') + u.name);
+      cut.setAttribute('aria-label', (muted ? 'Unmute ' : 'Mute ') + u.name + (u.kind === 'stream' ? ' (screen share)' : ''));
       var sound = muted ? 'silent' : 'sound';
       if (cut._icon !== sound) { cut._icon = sound; cut.innerHTML = icon(sound); }
     }
   }
+  // Screen shares you're watching come first: their sound is separate from the person's voice.
+  function callStrips() {
+    var streams = (P && P.streams || []).map(function (s) {
+      return { kind: 'stream', id: s.id, name: s.name, icon: 'share', volume: s.volume, localMute: s.localMute };
+    });
+    return streams.concat(P && P.people || []);
+  }
   function renderCall() {
     if (!S || TAB !== 'control' || sliding || (press && press.el && within(press.el, $('strips')))) return;
     var voice = S.discord && S.discord.voice && P && P.voice;
-    var list = voice && P.people || [], buses = !list.length, cols = $('strips');
+    var list = voice ? callStrips() : [], buses = !list.length, cols = $('strips');
     if (lastChannel !== (voice && voice.id)) { pageIndex = 0; lastChannel = voice && voice.id; }
     if (buses) {
       list = [['game','Game','game'], ['comms','Voice','head'], ['media','Media','music'], ['fx','FX','wave']].map(function (b) {

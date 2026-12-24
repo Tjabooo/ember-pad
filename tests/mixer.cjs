@@ -138,6 +138,23 @@ async function run() {
     assert.deepEqual(actions.at(-1),{id:'balance',arg:0});
     people.push({id:'5',name:'A very long name to test clipping',volume:200});
     await tap('[data-act="next-page"]'); await wait('.fader[data-user="5"]');
+    // A watched screen share has its own fader, separate from the same person's voice.
+    call.streams = [{id:'2',name:'Robin',volume:106,localMute:false}];
+    // Streams sit on the first page, so the last person moves along on this one.
+    await wait('.fader[data-user="4"]');
+    assert.equal(await page.locator('#page-num').innerText(),'2/2');
+    await tap('[data-act="next-page"]');
+    await page.waitForFunction(()=>document.querySelector('#strips .fader').hasAttribute('data-stream'));
+    assert.equal(await page.locator('#strips .pv').first().innerText(),'106%');
+    await checkBoard(true);
+    await shot('watching');
+    await tap('#strips .cut'); await page.waitForTimeout(50);
+    assert.deepEqual(actions.at(-1),{id:'dslmute',arg:'2'});
+    await dragToTop('.fader[data-stream="2"]',1100); await page.waitForTimeout(100);
+    assert.deepEqual(actions.at(-1),{id:'dsvol',arg:{id:'2',vol:200}});
+    assert.equal(await page.locator('.fader[data-user="2"]').locator('xpath=..').locator('.pv').innerText(),'120%');
+    call.streams = [];
+    await page.waitForFunction(()=>!document.querySelector('[data-stream]'));
     people.length = 0; call.voice = null; state.discord.voice = false; state.discord.streaming = false;
     await wait('.fader[data-bus="game"]');
     await checkBoard(true);

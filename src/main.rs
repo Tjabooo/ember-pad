@@ -717,6 +717,8 @@ fn act(s: &Arc<Shared>, id: &str, arg: &Value) -> Value {
             "djoin" => discord(s, "join", arg),
             "dvol" => discord(s, "vol", arg),
             "dlmute" => discord(s, "lmute", arg),
+            "dsvol" => discord(s, "svol", arg),
+            "dslmute" => discord(s, "slmute", arg),
             "dsbmute" => discord(s, "sbmute", arg),
             "dsound" => discord(s, "sound", arg),
             "dstatus" => discord(s, "status", arg),

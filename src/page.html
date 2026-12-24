@@ -385,7 +385,8 @@ main.hide { display: none; }
     var f = vertical ? (r.bottom - ptY(e)) / r.height : (pt(e) - r.left) / r.width;
     f = Math.max(0, Math.min(1, f));
     var user = el.getAttribute('data-user'), bus = el.getAttribute('data-bus'), app = el.getAttribute('data-app');
-    var pct = Math.round(f * (user ? 200 : 100)), now = Date.now();
+    var stream = el.getAttribute('data-stream');
+    var pct = Math.round(f * (user || stream ? 200 : 100)), now = Date.now();
     if (kind === 'balance') {
       pendingMix = Math.round(f * 200) - 100;
       if (Math.abs(pendingMix) <= 4) pendingMix = 0;
@@ -403,6 +404,7 @@ main.hide { display: none; }
       el._sentValue = pct;
       el._sent = now;
       if (user) { pmVol[user] = { vol: pct, at: now }; sendLevel(user, 'dvol', { id: user, vol: pct }); }
+      else if (stream) { pmVol['stream:' + stream] = { vol: pct, at: now }; sendLevel('stream:' + stream, 'dsvol', { id: stream, vol: pct }); }
       else if (app) { appVol[app] = { vol: pct, at: now }; sendLevel('app:' + app, 'app-audio', { app: app, pct: pct }); }
       else { busVol[bus] = { vol: pct, at: now }; sendLevel(bus, 'vol', { bus: bus, pct: pct }); }
     }
@@ -457,7 +459,7 @@ main.hide { display: none; }
       return renderApps();
     }
     if (id === 'next-page' || id === 'prev-page') {
-      var count = Math.ceil(((P && P.people) || []).length / 4) || 1;
+      var count = Math.ceil(callStrips().length / 4) || 1;
       pageIndex = (pageIndex + count + (id === 'next-page' ? 1 : -1)) % count;
       return renderCall();
     }
