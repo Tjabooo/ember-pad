@@ -101,6 +101,17 @@ async function run() {
       await page.waitForTimeout(35);
       assert.equal(actions.at(-1)?.id,action);
     }
+    // Mute follows the desktop mic, with Discord open, deafened or closed.
+    const discord = state.discord;
+    for (const [mic, extra, lit, text] of [[false,{},false,'MIC ON'],[true,{},true,'MUTED'],[false,{mute:true},true,'IN DISCORD'],
+      [false,{mute:true,deaf:true},false,'MIC ON'],[true,{ok:false},true,'MUTED'],[null,{ok:false},false,'NO MIC']]) {
+      state.mic = {muted:mic}; state.discord = {...discord,...extra};
+      await page.waitForFunction(([lit,text]) => { const el=document.querySelector('#mute');
+        return el.lastChild.textContent===text && el.classList.contains('active')===lit; }, [lit,text]);
+      assert.equal(await page.locator('#mute.unavailable').count(), mic===null ? 1 : 0);
+    }
+    state.mic = {muted:false}; state.discord = discord;
+    await page.waitForFunction(() => document.querySelector('#mute').lastChild.textContent==='MIC ON');
     await tap('.fader');
     await page.waitForTimeout(80);
     assert.equal(actions.at(-1).id,'dvol'); assert.equal(actions.at(-1).arg.id,'1');

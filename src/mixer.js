@@ -64,7 +64,9 @@
     $('signal').className = off ? 'offline' : '';
     pad('share', d.streaming, noCall ? why : (d.streaming ? (d.screen || 'SCREEN') + ' / LIVE' : 'OFF'), noCall);
     pad('cam', d.video, noCall ? why : (d.video ? 'ON' : 'OFF'), noCall);
-    pad('mute', d.mute, off ? why : (d.mute ? 'MUTED' : 'MIC ON'), off);
+    // The desktop mic, plus Discord's own mute (deafening sets that one too).
+    var mic = S.mic ? S.mic.muted : null, noMic = typeof mic !== 'boolean', dmute = !off && d.mute && !d.deaf;
+    pad('mute', mic || dmute, mic ? 'MUTED' : dmute ? 'IN DISCORD' : noMic ? 'NO MIC' : 'MIC ON', noMic && off);
     pad('deaf', d.deaf, off ? why : (d.deaf ? 'DEAFENED' : 'SOUND ON'), off);
     $('vpn').className = 'flex ' + (v.blocked ? 'blocked' : (v.state || ''));
     $('vpn-state').textContent = v.blocked ? 'BLOCKED' : v.state === 'connected' ? 'ON' : v.state === 'disconnected' ? 'OFF' : '…';

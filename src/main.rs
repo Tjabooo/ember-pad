@@ -663,6 +663,31 @@ fn stage_upload(s: &Shared, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Discord's own mute, or None when it is offline or deafened. Deafening mutes too, and clicking
+/// unmute then would also undeafen, so a deafened Discord is left alone.
+fn discord_mute(d: &Value) -> Option<bool> {
+    if d["ok"] == true && d["deaf"] != true { d["mute"].as_bool() } else { None }
+}
+
+/// MUTE: the desktop mic itself, so every app goes silent, with Discord's mute kept in step so the
+/// call sees it. Muted in either place counts as muted, so a tap on a lit tile always opens the mic.
+fn mute_mic(s: &Shared) -> Value {
+    read_mic(s);
+    let system = *s.mic.lock().unwrap();
+    let in_discord = discord_mute(&discord(s, "state", &Value::Null));
+    let mute = !(system == Some(true) || in_discord == Some(true));
+    let cmd = format!("PATH=\"$HOME/.local/bin:$PATH\" ember mic {}", if mute { "mute" } else { "unmute" });
+    sh(&["sh", "-c", &cmd], Duration::from_secs(5));
+    read_mic(s);
+    let done = *s.mic.lock().unwrap() == Some(mute);
+    let synced = in_discord.is_none_or(|m| m == mute) || discord(s, "mute", &Value::Null)["ok"] == true;
+    match (done, synced) {
+        (true, true) => json!({ "ok": true }),
+        (true, false) => json!({ "ok": false, "err": "desktop mic changed, Discord's mute didn't" }),
+        (false, _) => json!({ "ok": false, "err": "the desktop mic didn't change" }),
+    }
+}
+
 fn act(s: &Arc<Shared>, id: &str, arg: &Value) -> Value {
     let simple = match id {
         "mic" => Some("ember mic toggle"),
@@ -687,7 +712,7 @@ fn act(s: &Arc<Shared>, id: &str, arg: &Value) -> Value {
                 json!({ "ok": true })
             }
             "deafen" | "camera" => discord(s, id, &Value::Null),
-            "dmute" => discord(s, "mute", &Value::Null),
+            "dmute" => mute_mic(s),
             "dleave" => discord(s, "leave", &Value::Null),
             "djoin" => discord(s, "join", arg),
             "dvol" => discord(s, "vol", arg),

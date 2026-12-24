@@ -6,6 +6,7 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 - Added a PATTERN-aware mixing board with per-person Discord faders, Game/Voice balance and quick access to call controls, VPN, clips, Lilin and T3 Code.
 - Added Apps for grouped playback volume and mute, including presets for open apps that have yet to play sound.
+- Mute on the Mixer now silences the desktop mic for every app, not just Discord, and works while Discord is closed.
 - Moved OBS and Twitch controls to More and fixed Discord volume at 0% appearing as 100%.
 
 ## [0.1.0] - 2026-11-16

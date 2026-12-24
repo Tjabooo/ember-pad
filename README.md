@@ -8,7 +8,7 @@ A tablet mixing board for Discord calls and desktop audio. A single Rust binary 
 
 ## Features
 
-- **Mixer** puts screen share, camera, mute, deafen, VPN, Lilin, T3 Code and Save clip beside the faders. Adjust each person from 0 to 200% or mute them locally. Tap an avatar for more controls. When there are no other callers, the faders control Game, Voice, Media and FX.
+- **Mixer** puts screen share, camera, mute, deafen, VPN, Lilin, T3 Code and Save clip beside the faders. Adjust each person from 0 to 200% or mute them locally. Tap an avatar for more controls. Mute silences the desktop mic for every app and sets Discord's mute to match. When there are no other callers, the faders control Game, Voice, Media and FX.
 - **[Apps](assets/apps.png)** uses the same vertical faders and mute buttons as Mixer, with up to six apps per page. Multiple playback streams from one app move together. For silent windows, choose a level or mute in advance. The deck applies it when PipeWire reports a new stream while the app stays open. These presets live in memory and clear on a deck restart.
 - **Voice** includes channel switching, soundboard and status controls.
 - **Game** shows CS2 scores, round and bomb status, Leetify stats and live performance from MangoHud.
@@ -55,7 +55,7 @@ For the exact bomb timer, add a CS2 game state integration file (`csgo/cfg/games
 | `overlay` | `127.0.0.1:7788` | magi-overlay (OBS, stream health, CS2) |
 | `scenes` | 5 names | OBS scene buttons |
 | `share_screen` / `side_screen` | first / second monitor | Hyprland outputs for Go Live |
-| `mic` | `@DEFAULT_SOURCE@` | the source the mic state follows |
+| `mic` | `@DEFAULT_SOURCE@` | the source the mic state follows (the one `ember mic` mutes) |
 | `custom_statuses` | 3 lines | custom status quick picks |
 
 The access key lives in `~/.config/ember/pad.key` (created with mode 0600 on first start). The DECK tab reads `[[action]]` entries (`label`, `run`) from `~/.config/ember/deck.toml`.
