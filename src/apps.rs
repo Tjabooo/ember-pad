@@ -54,6 +54,8 @@ fn label(id: &str, name: &str) -> String {
         "firefox" => "Firefox".into(),
         "spotify" => "Spotify".into(),
         "discord" => "Discord".into(),
+        "pengvin" => "PengVIn Launcher".into(),
+        "pengvin-title" => "GTA VI".into(),
         _ => {
             let mut chars = name.chars();
             chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
@@ -134,11 +136,35 @@ fn group(windows: &[Value], inputs: &[Value]) -> BTreeMap<String, App> {
     apps
 }
 
+/// A native PipeWire app may name itself only on its client, leaving the stream anonymous.
+fn unnamed_client(input: &Value) -> Option<u64> {
+    let client = &input["client"];
+    let index = client.as_u64().or_else(|| client.as_str()?.parse().ok())?;
+    input["properties"]["application.process.id"].is_null().then_some(index)
+}
+
+fn name_from_clients(inputs: &mut [Value], clients: &[Value]) {
+    for input in inputs {
+        let Some(index) = unnamed_client(input) else { continue };
+        let Some(client) = clients.iter().find(|c| c["index"].as_u64() == Some(index)) else { continue };
+        let Some(props) = input["properties"].as_object_mut() else { continue };
+        for key in ["application.name", "application.id", "application.process.binary", "application.process.id"] {
+            if let Some(value) = client["properties"].get(key) {
+                props.entry(key).or_insert_with(|| value.clone());
+            }
+        }
+    }
+}
+
 fn snapshot() -> Option<BTreeMap<String, App>> {
     let windows = sh(&["hyprctl", "-j", "clients"], Duration::from_secs(2));
     let windows: Vec<Value> = serde_json::from_str(&windows).unwrap_or_default();
     let inputs = sh(&["pactl", "-f", "json", "list", "sink-inputs"], Duration::from_secs(2));
-    let inputs: Vec<Value> = serde_json::from_str(&inputs).ok()?;
+    let mut inputs: Vec<Value> = serde_json::from_str(&inputs).ok()?;
+    if inputs.iter().any(|input| unnamed_client(input).is_some()) {
+        let clients = sh(&["pactl", "-f", "json", "list", "clients"], Duration::from_secs(2));
+        name_from_clients(&mut inputs, &serde_json::from_str::<Vec<Value>>(&clients).unwrap_or_default());
+    }
     Some(group(&windows, &inputs))
 }
 
@@ -233,5 +259,26 @@ mod tests {
         assert!(current(&preset, &grouped["vivaldi"]));
         assert!(!current(&preset, &grouped["t3code"]));
         assert_eq!(change(&json!({"app":"bad","pct":999}))["ok"], false);
+    }
+
+    #[test]
+    fn anonymous_stream_belongs_to_its_client() {
+        let windows = json!([{"class":"pengvin","pid":77},{"class":"pengvin-title","pid":88}]);
+        let mut inputs = json!([
+            {"index":31,"client":"30","properties":{"node.name":"pengvin-audio"}},
+            {"index":32,"client":"29","properties":{"node.name":"bus.out"}},
+            {"index":33,"properties":{"node.name":"magi_voice.out"}}
+        ]);
+        let clients = json!([
+            {"index":29,"properties":{"application.name":"pipewire","application.process.binary":"pipewire","application.process.id":"5"}},
+            {"index":30,"properties":{"application.name":"pengvin","application.process.binary":"pengvin","application.process.id":"88"}}
+        ]);
+        let inputs = inputs.as_array_mut().unwrap();
+        name_from_clients(inputs, clients.as_array().unwrap());
+        let grouped = group(windows.as_array().unwrap(), inputs);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped["pengvin-title"].streams[0].index, 31);
+        assert_eq!(grouped["pengvin-title"].label, "GTA VI");
+        assert!(grouped["pengvin"].streams.is_empty());
     }
 }
