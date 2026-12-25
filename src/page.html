@@ -386,7 +386,7 @@ main.hide { display: none; }
     f = Math.max(0, Math.min(1, f));
     var user = el.getAttribute('data-user'), bus = el.getAttribute('data-bus'), app = el.getAttribute('data-app');
     var stream = el.getAttribute('data-stream');
-    var pct = Math.round(f * (user || stream ? 200 : 100)), now = Date.now();
+    var pct = Math.round(f * (user || stream ? callMax() : 100)), now = Date.now();
     if (kind === 'balance') {
       pendingMix = Math.round(f * 200) - 100;
       if (Math.abs(pendingMix) <= 4) pendingMix = 0;
@@ -689,7 +689,7 @@ main.hide { display: none; }
     var u = personById(pmOpen);
     if (!u) { closeMenu(); return; }
     if (sliding) return;
-    var pv = pmVol[u.id], vol = pv && Date.now() - pv.at < 3000 ? pv.vol : u.volume, f = Math.min(1, vol / 200) * 100;
+    var pv = pmVol[u.id], vol = pv && Date.now() - pv.at < 3000 ? pv.vol : u.volume, f = Math.min(1, vol / callMax()) * 100;
     var badges = [];
     if (u.speaking) badges.push('talking'); if (u.mute) badges.push('muted'); if (u.deaf) badges.push('deafened');
     if (u.stream) badges.push('streaming'); if (u.video) badges.push('camera on');
@@ -744,7 +744,7 @@ main.hide { display: none; }
       if (u.localMute) badges.push('muted for you'); else if (u.mute) badges.push('muted');
       if (u.deaf) badges.push('deafened'); if (u.stream) badges.push('LIVE'); if (u.video) badges.push('cam');
       ph += '<div class="person' + (u.localMute ? ' lm' : '') + '"><div data-act="dlmute" data-arg=\'"' + esc(u.id) + '"\'>' + avatar(u) + '</div><div class="nm" data-act="dlmute" data-arg=\'"' + esc(u.id) + '"\'><b>' + esc(u.name) + '</b><small>' + esc(badges.join(' · ') || (u.speaking ? 'talking' : 'tap = mute for you')) + '</small></div>' +
-        '<div class="vb" data-act="dvol" data-arg=\'{"id":"' + esc(u.id) + '","vol":' + Math.max(0, u.volume - 10) + '}\'>−</div><div class="vv">' + u.volume + '%</div><div class="vb" data-act="dvol" data-arg=\'{"id":"' + esc(u.id) + '","vol":' + Math.min(200, u.volume + 10) + '}\'>+</div></div>';
+        '<div class="vb" data-act="dvol" data-arg=\'{"id":"' + esc(u.id) + '","vol":' + Math.max(0, u.volume - 10) + '}\'>−</div><div class="vv">' + u.volume + '%</div><div class="vb" data-act="dvol" data-arg=\'{"id":"' + esc(u.id) + '","vol":' + Math.min(D.maxVolume || 200, u.volume + 10) + '}\'>+</div></div>';
     }
     setHTML('people', 'people', ph || '<div class="empty">' + (cur ? 'Just you in here.' : 'Not in a voice channel. Tap one on the left.') + '</div>');
     var ss = D.sounds || [], sh = '';

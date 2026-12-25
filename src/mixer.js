@@ -88,8 +88,10 @@
     $('balance').querySelector('.fl').style.width = pct;
     $('balance').querySelector('.kn').style.left = pct;
   }
+  // Discord's own maximum for people and streams (400% with VolumeBooster at 2x).
+  function callMax() { return P && P.maxVolume || 200; }
   function paintStrip(strip, value) {
-    var slider = strip.querySelector('.fader'), max = slider.hasAttribute('data-user') || slider.hasAttribute('data-stream') ? 200 : 100;
+    var slider = strip.querySelector('.fader'), max = slider.hasAttribute('data-user') || slider.hasAttribute('data-stream') ? callMax() : 100;
     // Silent windows have no measured volume yet. Show the default position
     // with an unset readout until the user chooses a level or playback starts.
     var pct = value === null && slider.hasAttribute('data-app') ? 100 : Math.max(0, Math.min(100, value * 100 / max));

@@ -121,16 +121,22 @@ function (act, arg) {
     return vc ? call(function () { return chans.getChannel(vc); }) : null;
   }
 
-  // Discord stores volumes as amplitude and shows them on a dB curve: 0-100% spans 50 dB, 100-200% adds 6.
+  // Top of Discord's own user and stream sliders: 200%, or more with Vencord's VolumeBooster on.
+  function maxVolume() {
+    var vb = call(function () { return window.Vencord.Settings.plugins.VolumeBooster; });
+    return 200 * (vb && vb.enabled && vb.multiplier >= 1 ? Number(vb.multiplier) : 1);
+  }
+  // Discord stores volumes as amplitude and shows them on a curve (checked 2026-12-25): a power of 2.8
+  // up to 100%, then 6 dB for every further 100%.
   function toPercent(amp) {
     if (!(amp > 0)) return 0;
-    var db = 20 * Math.log(amp / 100) / Math.LN10;
-    return Math.max(0, Math.min(200, Math.round(db > 0 ? 100 + db / 6 * 100 : 100 + db / 50 * 100)));
+    var n = amp / 100;
+    return Math.min(maxVolume(), Math.round(100 * (n < 1 ? Math.pow(n, 1 / 2.8) : 20 * Math.log(n) / Math.LN10 / 6 + 1)));
   }
   function toAmplitude(pct) {
     if (!(pct > 0)) return 0;
-    var db = pct > 100 ? (Math.min(200, pct) - 100) / 100 * 6 : (pct - 100) / 100 * 50;
-    return 100 * Math.pow(10, db / 20);
+    var n = Math.min(maxVolume(), pct) / 100;
+    return 100 * (n < 1 ? Math.pow(n, 2.8) : Math.pow(10, (n - 1) * 6 / 20));
   }
 
   if (act === 'state') return snap();
@@ -145,7 +151,7 @@ function (act, arg) {
       var pp = person(id, cur.guild_id, states[id]);
       if (!pp) continue;
       var volume = call(function () { return me.getLocalVolume(id); });
-      pp.volume = typeof volume === 'number' ? Math.round(volume) : 100;
+      pp.volume = typeof volume === 'number' ? toPercent(volume) : 100;
       pp.localMute = !!call(function () { return me.isLocalMute(id); });
       pp.soundMuted = !!(sbs && call(function () { return sbs.isLocalSoundboardMuted(id); }));
       out.push(pp);
@@ -170,7 +176,7 @@ function (act, arg) {
     var pc = voiceChannel();
     var guild = pc && pc.guild_id && call(function () { return store('GuildStore').getGuild(pc.guild_id); });
     return { ok: true, voice: pc ? { id: pc.id, name: pc.name, guild: pc.guild_id, server: guild && guild.name } : null, people: callPeople(pc, myId()),
-             streams: watched(pc, myId()) };
+             streams: watched(pc, myId()), maxVolume: maxVolume() };
   }
 
   if (act === 'panel') {
@@ -224,7 +230,7 @@ function (act, arg) {
     var custom = cs ? call(function () { return cs.getSetting(); }) : null;
     return {
       ok: true, voice: cur ? { id: cur.id, name: cur.name, guild: cur.guild_id } : null,
-      guilds: guilds, people: people, sounds: sounds, viewers: viewers,
+      guilds: guilds, people: people, sounds: sounds, viewers: viewers, maxVolume: maxVolume(),
       status: call(function () { return ps.getStatus(meId); }) || null,
       custom: custom && custom.text ? custom.text : null
     };
@@ -293,7 +299,7 @@ function (act, arg) {
   } else if (act === 'vol' || act === 'lmute' || act === 'svol' || act === 'slmute') {
     var la = props('setLocalVolume');
     if (!la) return { ok: false, err: 'local volume actions not found' };
-    if (act === 'vol') la.setLocalVolume(String(arg.id), Math.max(0, Math.min(200, Number(arg.vol) || 0)), 'default');
+    if (act === 'vol') la.setLocalVolume(String(arg.id), toAmplitude(Number(arg.vol)), 'default');
     else if (act === 'svol') la.setLocalVolume(String(arg.id), toAmplitude(Number(arg.vol)), 'stream');
     else la.toggleLocalMute(String(arg), act === 'slmute' ? 'stream' : 'default');
   } else if (act === 'sbmute') {

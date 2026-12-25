@@ -22,7 +22,7 @@ async function run() {
       vols: { game: {pct:95}, comms:{pct:80}, media:{pct:50}, fx:{pct:0, muted:true} }
     };
     const people = ['Alex','Robin','Sam','Jules'].map((name,i)=>({name,id:String(i+1),volume:[85,120,0,100][i],speaking:i===0}));
-    const call = {ok:true, people, voice:{name:'Lounge',server:'Friends',id:'1'}};
+    const call = {ok:true, maxVolume:400, people, voice:{name:'Lounge',server:'Friends',id:'1'}};
     const apps = ['Discord','Lilin','T3 Code','Vivaldi','Spotify','Terminal','Game'].map((name,i) =>
       ({name, id:name.toLowerCase().replace(/ /g,''), count:[1,1,0,3,1,0,1][i], playing:i===0 || i===3, pct:[85,95,null,73,30,null,100][i], muted:i===4}));
     await page.route('**/*', route => {
@@ -115,7 +115,7 @@ async function run() {
     await tap('.fader');
     await page.waitForTimeout(80);
     assert.equal(actions.at(-1).id,'dvol'); assert.equal(actions.at(-1).arg.id,'1');
-    assert.ok(Math.abs(actions.at(-1).arg.vol-100)<=1);
+    assert.ok(Math.abs(actions.at(-1).arg.vol-200)<=2);
     // Drag through a state refresh and release at the top. No live desktop requests.
     const dragToTop = (selector, delay) => page.locator(selector).first().evaluate(async (el,delay) => {
       const r=el.getBoundingClientRect();
@@ -132,7 +132,7 @@ async function run() {
     }, delay);
     await dragToTop('.fader',1100);
     await page.waitForTimeout(100);
-    assert.deepEqual(actions.at(-1),{id:'dvol',arg:{id:'1',vol:200}});
+    assert.deepEqual(actions.at(-1),{id:'dvol',arg:{id:'1',vol:400}});
     await tap('.who'); await wait('#pmenu.show'); await tap('[data-act="pm-close"]');
     await tap('#balance'); await page.waitForTimeout(50);
     assert.deepEqual(actions.at(-1),{id:'balance',arg:0});
@@ -151,7 +151,7 @@ async function run() {
     await tap('#strips .cut'); await page.waitForTimeout(50);
     assert.deepEqual(actions.at(-1),{id:'dslmute',arg:'2'});
     await dragToTop('.fader[data-stream="2"]',1100); await page.waitForTimeout(100);
-    assert.deepEqual(actions.at(-1),{id:'dsvol',arg:{id:'2',vol:200}});
+    assert.deepEqual(actions.at(-1),{id:'dsvol',arg:{id:'2',vol:400}});
     assert.equal(await page.locator('.fader[data-user="2"]').locator('xpath=..').locator('.pv').innerText(),'120%');
     call.streams = [];
     await page.waitForFunction(()=>!document.querySelector('[data-stream]'));
